@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AquaLign 시뮬레이터</title>
+<meta name="claude:search" content="물방울 표면장력으로 칩을 정렬하는 D2W 하이브리드 본더 AquaLign의 소개와 인터랙티브 시뮬레이터. 첫 화면에 본딩 순간의 큰 단면 일러스트가 있고, 아래에서 물막 두께와 다이 크기를 바꾸며 칩이 정렬되는 단면·평면 화면, 오차 그래프, 장비 상태와 AI 재작업 판정을 볼 수 있다. 흰 바탕에 남색과 청록, 직각 면으로 짠 기술 포스터 같은 구성.">
+<meta name="description" content="물방울 표면장력으로 칩을 정렬하는 D2W 하이브리드 본더. 물막 두께와 다이 크기를 바꾸며 정렬 과정을 직접 시뮬레이션해 보세요.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AquaLign">
+<meta property="og:title" content="AquaLign · 물방울 자가정렬 하이브리드 본더">
+<meta property="og:description" content="표면장력이 8 ms 만에 칩을 정렬합니다. 조건을 바꾸며 직접 시뮬레이션해 보세요.">
+<meta property="og:url" content="https://aqualign.github.io/">
+<meta property="og:image" content="https://aqualign.github.io/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="AquaLign 본딩 순간 단면도와 핵심 수치">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* VOICE: 학회 포스터처럼 또렷하고 담백하게. 장식 대신 장비와 숫자가 말한다.
+   IDEA: 본딩 순간을 자른 큰 기술 단면도 한 장이 표지, 그 아래가 그 단면을 직접 움직이는 실험대.
+   PICTURE: 웨이퍼·사이트·물막·다이·Cu 패드·배치 헤드·토출기의 단면, 다이가 진동하며 제자리를 찾는다.
+   COLOUR and TYPE: 흰 바탕, 남색 #002856 주색, 청록 #1F9EA1 하나, 재료색(Si 회색, SiCN 녹회, Cu 주황, 물 하늘). Noto Sans KR 900/700 + 숫자 IBM Plex Mono.
+   LAYOUT: 표지(문장 | 단면도) → 시뮬레이터 → 공정 창 → 모델. 둥근 모서리·그림자·그라데이션 없음. */
+:root{color-scheme:light dark;--bg:light-dark(#FFFFFF,#0D1317);--ink:light-dark(#111518,#E8ECEF);--mute:light-dark(#5A636B,#9BA5AD);--line:light-dark(#D7DBDF,#2A343B);--panel:light-dark(#F2F4F6,#141C21);--navy:light-dark(#002856,#9DBDE6);--teal:light-dark(#1F9EA1,#43C7CA);--red:light-dark(#C62828,#FF6B60);--water:light-dark(#9CC7E6,#2C5F88);--si:light-dark(#C9CFD6,#59636C);--sicn:light-dark(#9DB89A,#5E7A5B);--cu:light-dark(#E08A3C,#E39A55);--head:light-dark(#8E99A4,#6B7680);--onfill:#FFFFFF}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{overflow-x:clip}
+body{margin:0;word-break:keep-all;overflow-wrap:break-word;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip}
+.mono{font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+.band{padding:clamp(32px,5vw,72px) max(4vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{margin:0;line-height:1.08;text-wrap:balance}h2{font-size:clamp(26px,3vw,36px);font-weight:900;color:var(--navy)}
+.lead{color:var(--mute);margin:10px 0 0;max-width:66ch;font-size:17px}
+button,select,input{font:inherit;color:inherit}:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+
+/* glass layer: 반투명 패널이 웨이퍼 격자 바탕 위에 떠 있는 느낌. 모서리는 직각, 색은 남색·청록 유지 */
+:root{--glass:light-dark(rgba(255,255,255,.58),rgba(16,24,30,.55));--glass2:light-dark(rgba(255,255,255,.78),rgba(16,24,30,.72));--edge:light-dark(rgba(255,255,255,.9),rgba(255,255,255,.08));--rim:light-dark(rgba(0,40,86,.14),rgba(157,189,230,.18));--ground:light-dark(#E9F0F6,#0A1014);--gridc:light-dark(rgba(0,40,86,.07),rgba(157,189,230,.06))}
+body{background-color:var(--ground);background-image:linear-gradient(var(--gridc) 1px,transparent 1px),linear-gradient(90deg,var(--gridc) 1px,transparent 1px);background-size:48px 48px;background-attachment:fixed}
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(16px) saturate(150%);backdrop-filter:blur(16px) saturate(150%);border:1px solid var(--rim);box-shadow:inset 0 1px 0 var(--edge)}
+.wafer{position:fixed;inset:auto -18vmax -22vmax auto;width:70vmax;height:70vmax;border-radius:50%;border:1px solid var(--rim);background:radial-gradient(circle,rgba(31,158,161,.10),rgba(31,158,161,0) 62%);pointer-events:none;z-index:-1}
+.wafer2{inset:-26vmax auto auto -20vmax;width:56vmax;height:56vmax;background:radial-gradient(circle,rgba(0,40,86,.08),rgba(0,40,86,0) 62%)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,56px);align-items:center}
+.hero h1{font-size:clamp(46px,6.4vw,84px);font-weight:900;letter-spacing:-.02em;color:var(--navy)}
+.hero .sub{font-size:clamp(18px,1.7vw,21px);margin:14px 0 0;max-width:24em;line-height:1.45}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:28px 0 0;border-top:2px solid var(--navy)!important}
+.stats div{padding:16px 14px 16px 16px}.stats b{display:block;font-size:clamp(26px,2.8vw,36px);color:var(--navy);line-height:1.1;white-space:nowrap}
+.stats span{font-size:13px;color:var(--mute);line-height:1.4;display:block;margin-top:6px}
+.cta{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:28px}
+.cta a.go{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;background:var(--navy);color:var(--onfill);text-decoration:none;font-weight:700}
+.cta small{color:var(--mute);font-size:14px}
+.artbox{padding:clamp(12px,2vw,24px)}.art{width:100%;height:auto;display:block}
+.art text{font-family:"Noto Sans KR",sans-serif;font-size:13px;fill:var(--ink)}.art .m{fill:var(--mute);font-size:12px}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}.hero .sub{max-width:none}}
+</style>
+<header class="band"><div class="wrap hero">
+  <div>
+    <h1>AquaLign</h1>
+    <p class="sub">물방울의 표면장력이 칩을 정렬하는 D2W 하이브리드 본더</p>
+    <div class="stats glass">
+      <div><b class="mono">≈ 8 ms</b><span>정렬 시간<br>10 mm 다이 기준</span></div>
+      <div><b class="mono">1.8 µm</b><span>99.9 % 합격 피치<br>플라즈마 다이싱 모서리</span></div>
+      <div><b class="mono">1.8×</b><span>헤드당 처리량<br>정밀 본더 대비 (가정)</span></div>
+    </div>
+    <div class="cta"><a class="go" href="#sim">시뮬레이터 열기</a><small>첨단패키징기술 기말 프로젝트 · 신소재공학과 오지원 · 2026. 12.</small></div>
+  </div>
+  <div class="glass artbox"><svg class="art" viewBox="0 0 720 470" role="img" aria-label="본딩 순간의 단면도: 웨이퍼 위 친수성 사이트에 물막이 있고, 배치 헤드가 놓은 다이가 표면장력으로 제자리를 찾아 Cu 패드가 맞춰진다. 오른쪽에서는 토출기가 다음 사이트에 물을 떨어뜨린다.">
+    <rect x="20" y="392" width="680" height="58" fill="var(--si)"/>
+    <text x="34" y="428" class="m">타깃 웨이퍼 (Si)</text>
+    <rect x="130" y="372" width="320" height="20" fill="var(--sicn)"/>
+    <g fill="var(--cu)"><rect x="160" y="372" width="18" height="20"/><rect x="206" y="372" width="18" height="20"/><rect x="252" y="372" width="18" height="20"/><rect x="298" y="372" width="18" height="20"/><rect x="344" y="372" width="18" height="20"/><rect x="390" y="372" width="18" height="20"/></g>
+    <rect x="520" y="372" width="180" height="20" fill="var(--sicn)"/>
+    <g fill="var(--cu)"><rect x="550" y="372" width="18" height="20"/><rect x="596" y="372" width="18" height="20"/><rect x="642" y="372" width="18" height="20"/></g>
+    <path d="M556 372 Q610 340 664 372 Z" fill="var(--water)"/>
+    <polygon fill="var(--water)" points="130,372 450,372 450,350 130,350"><animate attributeName="points" dur="5s" repeatCount="indefinite" keyTimes="0;0.22;0.38;0.52;0.64;1" values="130,372 450,372 478,350 158,350;130,372 450,372 440,350 120,350;130,372 450,372 454,350 134,350;130,372 450,372 449,350 129,350;130,372 450,372 450,350 130,350;130,372 450,372 450,350 130,350"/></polygon>
+    <g><animateTransform attributeName="transform" type="translate" dur="5s" repeatCount="indefinite" keyTimes="0;0.22;0.38;0.52;0.64;1" values="28 0;-10 0;4 0;-1 0;0 0;0 0"/>
+      <rect x="130" y="270" width="320" height="80" fill="var(--si)"/>
+      <rect x="130" y="340" width="320" height="10" fill="var(--sicn)"/>
+      <g fill="var(--cu)"><rect x="160" y="330" width="18" height="20"/><rect x="206" y="330" width="18" height="20"/><rect x="252" y="330" width="18" height="20"/><rect x="298" y="330" width="18" height="20"/><rect x="344" y="330" width="18" height="20"/><rect x="390" y="330" width="18" height="20"/></g>
+      <text x="290" y="306" text-anchor="middle">다이 (Si, 50 µm)</text>
+    </g>
+    <rect x="215" y="150" width="150" height="70" fill="var(--head)"/>
+    <text x="290" y="191" text-anchor="middle" style="fill:#fff">배치 헤드</text>
+    <path d="M290 228 V258" stroke="var(--mute)" stroke-width="2" stroke-dasharray="4 4"/>
+    <path d="M268 248 L290 262 L312 248" fill="none" stroke="var(--mute)" stroke-width="2"/>
+    <text x="300" y="244" class="m">진공 해제 후 이탈</text>
+    <rect x="586" y="160" width="48" height="110" fill="var(--panel)" stroke="var(--navy)" stroke-width="2"/>
+    <polygon points="596,270 624,270 610,294" fill="var(--navy)"/>
+    <circle cx="610" cy="316" r="6" fill="var(--water)"/>
+    <text x="610" y="150" text-anchor="middle">피에조 토출기</text>
+    <rect x="62" y="120" width="70" height="44" fill="var(--navy)"/>
+    <text x="97" y="147" text-anchor="middle" style="fill:#fff;font-size:12px">1000 fps</text>
+    <path d="M97 164 L60 264 M97 164 L134 264" stroke="var(--navy)" stroke-width="1.5" stroke-dasharray="3 5"/>
+    <text x="62" y="112" style="font-size:12px">고속 카메라</text>
+    <g stroke="var(--teal)" stroke-width="3" fill="var(--teal)">
+      <path d="M492 312 H462"/><polygon points="458,312 470,305 470,319" stroke="none"/>
+      <path d="M88 312 H118"/><polygon points="122,312 110,305 110,319" stroke="none"/>
+    </g>
+    <text x="498" y="300" style="fill:var(--teal);font-weight:700">F ≈ −(2γL / h)·x</text>
+    <text x="498" y="318" class="m">표면장력 복원력</text>
+    <path d="M466 361 H506" stroke="var(--mute)" stroke-width="1"/><text x="510" y="358" class="m">물막 h ≈ 10 µm</text>
+    <path d="M300 400 V414" stroke="var(--mute)" stroke-width="1"/>
+    <text x="300" y="428" text-anchor="middle" class="m">친수성 사이트 (SiCN 단차 + Cu 패드)</text>
+    <text x="610" y="428" text-anchor="middle" class="m">다음 사이트 토출</text>
+    <text x="700" y="466" text-anchor="end" class="m">개략도 · 두께와 변위는 과장</text>
+  </svg></div>
+</div></header>
+
+<style>
+.simsec{background:transparent}
+.sim{display:grid;grid-template-columns:290px minmax(0,1fr) 300px;margin-top:24px}
+.sim>section{padding:20px}.sim>section+section{border-left:1px solid var(--line)}
+.lbl{font-size:13px;color:var(--mute);margin:0 0 6px;font-weight:500}
+.presets{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:20px}
+.btn{min-height:46px;padding:8px 10px;border:1.5px solid var(--navy);background:var(--glass2);color:var(--navy);cursor:pointer;font-weight:700;border-radius:0}
+.btn[aria-pressed=true]{background:var(--navy);color:var(--onfill)}
+.btn.go{background:var(--teal);border-color:var(--teal);color:var(--onfill)}
+.field{margin-bottom:12px}.field .row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.field output{font-size:15px;color:var(--navy);white-space:nowrap}
+input[type=range]{width:100%;height:30px;accent-color:#1F9EA1;margin:0}
+.chk{display:flex;gap:10px;align-items:center;min-height:46px;cursor:pointer;border-top:1px solid var(--line);margin-top:8px;padding-top:6px;font-weight:500}
+.chk input{width:20px;height:20px;accent-color:#1F9EA1}
+.run{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+select{min-height:46px;width:100%;border:1px solid var(--rim);background:var(--glass2);padding:0 8px;border-radius:0}
+.states{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:14px;border:1px solid var(--rim);background:var(--glass2)}
+.states span{display:block;text-align:center;padding:8px 2px;font-size:13px;font-weight:700;color:var(--mute);white-space:nowrap;overflow:hidden}
+.states span+span{border-left:1px solid var(--line)}
+.states span.done{color:var(--navy)}.states span.on{background:var(--navy);color:var(--onfill)}.states span.bad{background:var(--red);color:var(--onfill)}
+.vt{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--mute);margin:0 0 4px;font-weight:500}
+.side{position:relative;width:100%;aspect-ratio:16/7;background:var(--glass2);border:1px solid var(--rim)}.top{position:relative;width:100%;aspect-ratio:16/9;margin-top:14px;background:var(--glass2);border:1px solid var(--rim)}
+.side>canvas,.top>canvas{position:absolute;inset:0;width:100%;height:100%}
+.cap{font-size:13px;color:var(--mute);margin:8px 0 0}
+.big{font-size:clamp(36px,4vw,50px);line-height:1;color:var(--navy);margin:4px 0 6px}
+.verdict{font-weight:700;font-size:17px;min-height:28px;line-height:1.4}.verdict.ok{color:var(--teal)}.verdict.bad{color:var(--red)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:7px 12px;margin:14px 0;font-size:14px;border-top:1px solid var(--line);padding-top:12px}dt{color:var(--mute)}dd{margin:0;text-align:right;white-space:nowrap}
+.plot{position:relative;height:180px;margin-top:6px}.plot>canvas{position:absolute;inset:0;width:100%;height:100%}
+.log{grid-column:1/-1;border-top:1px solid var(--line);padding:14px 20px;max-height:190px;overflow:auto;font-size:14px}
+.log ol{list-style:none;margin:0;padding:0}.log li{display:grid;grid-template-columns:88px 1fr;gap:10px;padding:4px 0;border-bottom:1px solid var(--line)}
+.log li .t{color:var(--mute)}.log li.bad{color:var(--red)}.log li.ok{color:var(--teal)}.log .empty{color:var(--mute)}
+@media(max-width:1060px){.sim{grid-template-columns:minmax(0,1fr) 300px}.sim>section.ctl{grid-column:1/-1;border-bottom:1px solid var(--line)}.sim>section.view{border-left:0}
+ .ctl .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 24px}}
+@media(max-width:720px){.sim{grid-template-columns:minmax(0,1fr)}.sim>section+section{border-left:0;border-top:1px solid var(--line)}}
+</style>
+<main id="sim" class="band simsec"><div class="wrap">
+  <h2>시뮬레이터</h2>
+  <p class="lead">시나리오를 누르거나 조건을 바꾼 뒤 실행하세요. 정렬은 실제로 수 ms 안에 끝나서 느린 화면으로 재생합니다. 모든 움직임은 아래 ‘모델과 가정’의 식으로 계산합니다.</p>
+  <div class="sim glass">
+    <section class="ctl" aria-label="조건">
+      <p class="lbl">시나리오</p>
+      <div class="presets" id="presets">
+        <button class="btn" data-p="ok" aria-pressed="true">성공</button>
+        <button class="btn" data-p="over" aria-pressed="false">물 과다</button>
+        <button class="btn" data-p="under" aria-pressed="false">물 부족</button>
+        <button class="btn" data-p="ai" aria-pressed="false">AI 재작업</button>
+      </div>
+      <div class="grid2">
+        <div class="field"><div class="row"><label class="lbl" for="h">물막 두께 h</label><output id="oh" class="mono"></output></div><input type="range" id="h" min="0.5" max="80" step="0.5" value="10"></div>
+        <div class="field"><div class="row"><label class="lbl" for="L">다이 한 변 L</label><output id="oL" class="mono"></output></div><input type="range" id="L" min="2" max="12" step="0.1" value="10"></div>
+        <div class="field"><div class="row"><label class="lbl" for="t">다이 두께</label><output id="ot" class="mono"></output></div><input type="range" id="t" min="30" max="200" step="5" value="50"></div>
+        <div class="field"><div class="row"><label class="lbl" for="x0">초기 오차 x / y</label><output id="ox" class="mono"></output></div><input type="range" id="x0" min="0" max="40" step="0.5" value="10" aria-label="초기 오차 x"><input type="range" id="y0" min="-40" max="40" step="0.5" value="-6" aria-label="초기 오차 y"></div>
+      </div>
+      <label class="chk"><input type="checkbox" id="ai"> AI 젖은 상태 판정 · 재작업</label>
+      <div class="field" style="margin-top:10px"><label class="lbl" for="spd">재생 속도</label>
+        <select id="spd"><option value="50">실제 시간 × 1/50</option><option value="100" selected>실제 시간 × 1/100</option><option value="250">실제 시간 × 1/250</option></select></div>
+      <div class="run"><button class="btn go" id="go">실행</button><button class="btn" id="reset">처음으로</button></div>
+    </section>
+
+    <section class="view" aria-label="장비 화면">
+      <div class="states" id="states"><span>토출·배치</span><span>자가정렬</span><span>판정</span><span>건조</span><span>완료</span></div>
+      <p class="vt"><span>단면</span><span>물막과 다이의 높이는 과장</span></p>
+      <div class="side"><canvas id="sd" role="img" aria-label="단면에서 본 사이트, 물막, 다이, Cu 패드의 정렬"></canvas></div>
+      <p class="vt" style="margin-top:14px"><span>평면 (위에서 본 모습)</span><span id="scale"></span></p>
+      <div class="top" style="margin-top:0"><canvas id="cv" role="img" aria-label="위에서 본 사이트, 물, 다이의 위치"></canvas></div>
+    </section>
+
+    <section aria-label="판독">
+      <p class="lbl">현재 정렬 오차 √(x²+y²)</p>
+      <div class="big mono" id="err">—</div>
+      <div class="verdict" id="verdict" aria-live="polite"></div>
+      <dl>
+        <dt>실제 경과 시간</dt><dd class="mono" id="rt">0.0 ms</dd>
+        <dt>토출량 V = L²·h</dt><dd class="mono" id="rv"></dd>
+        <dt>스프링 상수 k = 2γL/h</dt><dd class="mono" id="rk"></dd>
+        <dt>감쇠비 ζ</dt><dd class="mono" id="rz"></dd>
+        <dt>예상 정착 8ρ·t·h/μ</dt><dd class="mono" id="rs"></dd>
+      </dl>
+      <p class="lbl" style="margin-top:8px">정렬 오차 (µm) · 실제 시간 0–50 ms</p>
+      <div class="plot"><canvas id="pl" role="img" aria-label="시간에 따른 x, y 정렬 오차 그래프"></canvas></div>
+      <p class="cap">남색 x · 청록 y · 회색 띠 ±0.2 µm 판정 기준</p>
+    </section>
+
+    <div class="log" aria-label="이벤트 로그"><ol id="log"><li class="empty"><span></span><span>실행하면 장비 이벤트가 여기에 기록됩니다.</span></li></ol></div>
+  </div>
+</div></main>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:40px;align-items:start;margin-top:24px}
+.map{position:relative;width:100%;aspect-ratio:16/10;cursor:crosshair}.map>canvas{position:absolute;inset:0;width:100%;height:100%}
+.key{display:grid;gap:14px;font-size:15px}.key div{display:grid;grid-template-columns:22px 1fr;gap:12px;align-items:start}
+.sw{width:22px;height:16px;margin-top:5px;border:1px solid var(--line)}
+@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band"><div class="wrap">
+  <h2>공정 창</h2>
+  <p class="lead">물 양이 너무 적으면 칩이 먼저 닿고, 너무 많으면 정렬이 무뎌집니다. 다이 크기마다 맞는 물 양이 다르기 때문에 AI가 사이트별 토출량을 정합니다. 지도를 누르면 그 조건으로 시뮬레이터가 바뀝니다.</p>
+  <div class="two">
+    <div class="map glass"><canvas id="mp" role="img" aria-label="다이 한 변과 물방울 부피에 따른 공정 창 지도"></canvas></div>
+    <div class="key glass" style="padding:22px">
+      <div><span class="sw" style="background:var(--panel)"></span><span><b>접촉 · 조기 접합</b> — 물막 2 µm 미만. 칩이 휨·파티클 여유보다 낮게 내려앉아 바로 닿습니다.</span></div>
+      <div><span class="sw" style="background:#CFE8E8"></span><span><b>공정 창</b> — 2–40 µm. 판정 시간 50 ms 안에 ±0.2 µm로 정렬됩니다.</span></div>
+      <div><span class="sw" style="background:var(--panel)"></span><span><b>정렬 오차 초과</b> — 40 µm 초과. 복원력이 약해 잔류 오차가 기준을 넘습니다. 50 µm를 넘으면 이웃 사이트와 물이 이어집니다(가정).</span></div>
+      <div><span class="sw" style="background:var(--navy)"></span><span><b>현재 조건</b> — 시뮬레이터의 L과 V.</span></div>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.model{}
+table{border-collapse:collapse;width:100%;font-size:15px;margin-top:24px}th,td{text-align:left;padding:11px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+thead th{color:var(--mute);font-weight:500;font-size:13px;border-bottom:2px solid var(--navy)}.tag{font-size:13px;color:var(--mute);white-space:nowrap}
+footer{background:#002856;color:#C9D6E6;font-size:14px}footer b{color:#fff}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:5.5em;margin-inline-start:-6em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<section class="band model"><div class="wrap">
+  <h2>모델과 가정</h2>
+  <p class="lead">정렬은 교과서 물리식으로 계산하고, 실험값이 없는 부분은 가정으로 정했습니다. 화면의 숫자는 모두 이 표에서 나옵니다. 시뮬레이션 결과이며 실험값이 아닙니다.</p>
+  <div class="glass" style="margin-top:24px;padding:4px 18px 10px"><table class="stack" style="margin-top:0">
+    <thead><tr><th>항목</th><th>식 또는 값</th><th>근거</th></tr></thead>
+    <tbody>
+      <tr><td>수평 복원력</td><td class="mono">F = −2γL·x / √(h² + x²)</td><td class="tag">유도 (표면에너지 미분)</td></tr>
+      <tr><td>회전 복원</td><td class="mono">kθ = γL³ / (3h)</td><td class="tag">유도</td></tr>
+      <tr><td>점성 감쇠</td><td class="mono">c = μL² / h</td><td class="tag">유도 (쿠에트 흐름)</td></tr>
+      <tr><td>물성값</td><td class="mono">γ 0.072 N/m · μ 1.0 mPa·s · ρ(Si) 2330 kg/m³</td><td class="tag">물성값</td></tr>
+      <tr><td>접촉선 저항</td><td class="mono">Δcosθ = 0.01</td><td class="tag">가정</td></tr>
+      <tr><td>접촉</td><td class="mono">h &lt; 2 µm → 0.15 ms에 접촉, 젖은 면적 40 %</td><td class="tag">가정</td></tr>
+      <tr><td>브리징</td><td class="mono">h &gt; 50 µm → 한쪽 당김 0.3 × 2γL</td><td class="tag">가정</td></tr>
+      <tr><td>판정</td><td class="mono">50 ms 시점 ±0.2 µm 이내 → 성공</td><td class="tag">설계 기준</td></tr>
+      <tr><td>AI 재작업</td><td class="mono">20 ms에 오차·속도·물 경계 확인 → h = 10 µm로 재토출, 최대 3회</td><td class="tag">제안 (실험 전)</td></tr>
+    </tbody>
+  </table></div>
+  <p class="cap" style="margin-top:14px">원리 근거: CEA-Leti·Intel, “Collective Die-to-Wafer Self-Assembly for High Alignment Accuracy and High Throughput 3D Integration,” ECTC 2022.</p>
+</div></section>
+
+<div class="wafer" aria-hidden="true"></div><div class="wafer wafer2" aria-hidden="true"></div>
+<footer class="band" style="padding-block:28px"><div class="wrap"><b>AquaLign</b> · 첨단패키징기술 기말 프로젝트 · UNIST 신소재공학과 오지원 · 2026. 12.</div></footer>
+
+<script>
+new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true});
+{
+const G=0.072,MU=1e-3,RHO=2330,DCOS=0.01,HC=2,HB=50,TJ=0.05,TAI=0.02,TOL=0.2;
+const $=id=>document.getElementById(id);
+const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
+const css=n=>{probe.style.color=`var(${n})`;return getComputedStyle(probe).color};
+const P={ok:{h:10,x0:10,y0:-6,ai:false},over:{h:60,x0:10,y0:-6,ai:false},under:{h:1.5,x0:10,y0:-6,ai:false},ai:{h:1.5,x0:10,y0:-6,ai:true}};
+const inp=['h','L','t','x0','y0'];
+function cond(){return{h:+$('h').value,L:+$('L').value,t:+$('t').value,x0:+$('x0').value,y0:+$('y0').value,ai:$('ai').checked,spd:+$('spd').value}}
+
+// ---------- physics: capillary spring per axis + rotation, Coulomb-like contact-line pinning ----------
+function simulate(h_um,L_mm,t_um,x0,y0,T){
+  const h=h_um*1e-6,L=L_mm*1e-3,t=t_um*1e-6,m=RHO*L*L*t,I=m*L*L/6;
+  const contact=h_um<HC,bridge=h_um>HB,ks=contact?0.4:1;
+  const F0=2*G*L*ks,c=MU*L*L/h,kth=G*L**3/(3*h)*ks,cth=MU*L**4/(6*h),Fp=G*L*DCOS,Mp=Fp*L/4,bias=bridge?0.3*2*G*L:0;
+  const dt=1e-6,n=Math.round(T/dt),out=[];
+  let s=[x0*1e-6,y0*1e-6,3e-4],v=[0,0,0];const lim=[Fp,Fp,Mp],dmp=[c,c,cth],ms=[m,m,I];
+  for(let i=0;i<=n;i++){
+    if(!(contact&&i*dt>=1.5e-4)){
+      const F=[-F0*s[0]/Math.sqrt(h*h+s[0]*s[0])+bias,-F0*s[1]/Math.sqrt(h*h+s[1]*s[1]),-kth*s[2]];
+      for(let j=0;j<3;j++){
+        let a=0;if(!(v[j]===0&&Math.abs(F[j])<=lim[j])){const fr=-lim[j]*Math.sign(v[j]!==0?v[j]:F[j]);a=(F[j]-dmp[j]*v[j]+fr)/ms[j]}
+        let vn=v[j]+a*dt;if(v[j]!==0&&Math.sign(vn)!==Math.sign(v[j])&&Math.abs(F[j])<=lim[j])vn=0;v[j]=vn;s[j]+=v[j]*dt;
+      }
+    }else v=[0,0,0];
+    if(i%10===0)out.push([i*dt*1e3,s[0]*1e6,s[1]*1e6,s[2]]);
+  }
+  const k=2*G*L/h,z=c/(2*Math.sqrt(k*m));
+  let last=-1;for(let i=0;i<out.length;i++)if(Math.hypot(out[i][1],out[i][2])>0.1)last=i;
+  return{pts:out,contact,bridge,k:k*ks,z,ts:8*RHO*t*h/MU*1e3,settle:last<out.length-1?out[last+1][0]:null};
+}
+const at=(sim,ms)=>sim.pts[Math.min(sim.pts.length-1,Math.max(0,Math.round(ms/1e-2)))];
+const err=p=>Math.hypot(p[1],p[2]);
+const speed=(sim,ms)=>{const a=at(sim,ms-1),b=at(sim,ms);return Math.hypot(b[1]-a[1],b[2]-a[2])};
+
+// ---------- a run = timed steps ----------
+let steps=[],t0=0,raf=0,running=false,logged=new Set();
+function plan(c){
+  steps=[];let h=c.h,x0=c.x0,y0=c.y0,tries=0;
+  while(true){
+    const sim=simulate(h,c.L,c.t,x0,y0,TJ);
+    steps.push({k:'place',dur:1000,sim,h,tries});
+    if(c.ai){
+      const r=err(at(sim,TAI*1e3)),v=speed(sim,TAI*1e3),fail=sim.bridge||(sim.contact&&r>0.5&&v<1e-3);
+      if(fail&&tries<3){
+        steps.push({k:'align',sim,h,ms:TAI*1e3,dur:TAI*1e3*c.spd});
+        steps.push({k:'ai',dur:1400,sim,h,r,why:sim.bridge?'브리징':'고착'});
+        steps.push({k:'lift',dur:1200,sim,h});
+        tries++;h=10;x0=-c.x0*0.7;y0=-c.y0*0.8;continue;
+      }
+    }
+    steps.push({k:'align',sim,h,ms:TJ*1e3,dur:TJ*1e3*c.spd});
+    const r=err(at(sim,TJ*1e3)),res=sim.bridge?'bridge':sim.contact?'stuck':r<=TOL?'ok':'miss';
+    steps.push({k:'judge',dur:1200,sim,h,r,res});
+    if(res==='ok')steps.push({k:'dry',dur:2600,sim,h});
+    break;
+  }
+  let acc=0;for(const s of steps){s.t=acc;acc+=s.dur}
+}
+
+// ---------- shared pose of the die for a step ----------
+function pose(st,ms,extra){
+  const c=cond();let p=[0,c.x0,c.y0,3e-4],lift=0,hNow=c.h,k=st?st.k:'idle';
+  if(k==='idle')return{p,lift:0,h:c.h,k};
+  const sim=st.sim;hNow=st.h;
+  if(k==='place'){p=sim.pts[0];lift=1-Math.min(extra/0.8,1)}
+  else if(k==='lift'){p=at(sim,TAI*1e3);lift=extra}
+  else if(k==='dry'){const q=sim.pts[sim.pts.length-1];p=[0,q[1]*(1-0.7*extra),q[2]*(1-0.7*extra),q[3]*(1-extra)];hNow=st.h*(1-extra)}
+  else p=at(sim,ms);
+  return{p,lift,h:hNow,k};
+}
+function fit(cv){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);const g=cv.getContext('2d');g.setTransform(d,0,0,d,0,0);return[g,r.width,r.height]}
+function mag(Spx){const c=cond(),ref=Math.max(20,Math.abs(c.x0),Math.abs(c.y0));const pxu=(Spx*0.14)/ref;return{pxu,times:pxu/(Spx/(c.L*1000))}}
+function pads(g,x,y,w,hh,n){g.fillStyle=css('--cu');for(let i=0;i<n;i++){const px=x+w*(0.08+i*0.84/(n-1))-w*0.025;g.fillRect(px,y,w*0.05,hh)}}
+
+// ---------- side view ----------
+function drawSide(st,ms,extra){
+  const[g,W,H]=fit($('sd'));const ps=pose(st,ms,extra),sim=st&&st.sim;
+  g.clearRect(0,0,W,H);
+  const S=W*0.52,cx=W*0.4,base=H*0.80,pedH=H*0.07,top=base-pedH,dieH=H*0.2,{pxu}=mag(S);
+  g.fillStyle=css('--si');g.fillRect(0,base,W,H-base);
+  const ped=(x)=>{g.fillStyle=css('--sicn');g.fillRect(x-S/2,top,S,pedH);pads(g,x-S/2,top,S,pedH,7)};
+  const nx=cx+S*1.12;ped(cx);ped(nx);
+  const hpx=ps.k==='idle'?0:Math.max(2,4+42*Math.log10(1+ps.h)/Math.log10(81));
+  const dx=ps.p[1]*pxu,lift=ps.lift*H*0.32;
+  let dieBottom=top-hpx-lift,tilt=0;
+  const contact=sim&&sim.contact&&ps.k!=='dry'&&ps.k!=='lift'&&ps.k!=='place';
+  if(contact){dieBottom=top-3;tilt=-0.03}
+  if(ps.k==='place'&&ps.lift>0)dieBottom=top-hpx-lift;
+  // water
+  const wet=ps.k!=='idle'&&!(ps.k==='place'&&extra<0.3);
+  g.fillStyle=css('--water');
+  if(wet){
+    if(sim.bridge&&ps.k!=='dry'){g.fillRect(cx-S/2,top-hpx,nx+S/2-(cx-S/2),hpx)}
+    else if(sim.contact&&ps.k!=='dry'){g.beginPath();g.moveTo(cx-S/2,top);g.lineTo(cx-S*0.05,top);g.quadraticCurveTo(cx-S*0.25,top-14,cx-S/2,top-6);g.fill()}
+    else if(ps.lift>0.02){g.beginPath();g.moveTo(cx-S/2,top);g.lineTo(cx+S/2,top);g.quadraticCurveTo(cx,top-hpx*1.8,cx-S/2,top);g.fill()}
+    else{g.beginPath();g.moveTo(cx-S/2,top);g.lineTo(cx+S/2,top);g.lineTo(cx+S/2+dx,top-hpx);g.lineTo(cx-S/2+dx,top-hpx);g.closePath();g.fill()}
+  }
+  // die
+  g.save();g.translate(cx+dx,dieBottom);g.rotate(tilt);
+  const fail=st&&((ps.k==='judge'&&st.res!=='ok')||ps.k==='ai');
+  g.fillStyle=css('--si');g.fillRect(-S/2,-dieH,S,dieH);
+  g.fillStyle=css('--sicn');g.fillRect(-S/2,-dieH*0.16,S,dieH*0.16);pads(g,-S/2,-dieH*0.34,S,dieH*0.34,7);
+  if(fail){g.strokeStyle=css('--red');g.lineWidth=3;g.strokeRect(-S/2,-dieH,S,dieH)}
+  g.restore();
+  // bond head while attached
+  if(ps.k==='place'&&ps.lift>0||ps.k==='lift'){g.fillStyle=css('--head');g.fillRect(cx+dx-S*0.22,dieBottom-dieH-H*0.14,S*0.44,H*0.14)}
+  // force arrow
+  if(ps.k==='align'&&!contact&&Math.abs(dx)>3){g.fillStyle=css('--teal');const dir=-Math.sign(dx),ax=cx+dx+(dir>0?-S/2-34:S/2+34),ay=dieBottom-dieH/2;
+    g.fillRect(Math.min(ax,ax+dir*24),ay-2,24,4);g.beginPath();g.moveTo(ax+dir*34,ay);g.lineTo(ax+dir*22,ay-8);g.lineTo(ax+dir*22,ay+8);g.fill()}
+}
+// ---------- top view ----------
+function drawTop(st,ms,extra){
+  const[g,W,H]=fit($('cv'));const c=cond(),ps=pose(st,ms,extra),sim=st&&st.sim;
+  g.clearRect(0,0,W,H);
+  const S=Math.min(W*0.46,H*0.7),cx=W*0.36,cy=H*0.5,{pxu,times}=mag(S);
+  $('scale').textContent=`변위 약 ${Math.round(times).toLocaleString()}배 확대`;
+  const nx=cx+S*1.2;g.fillStyle=css('--water');const k=ps.k;
+  if(k!=='idle'){
+    if(sim.bridge&&!(k==='place'&&extra<0.4))g.fillRect(cx-S/2-8,cy-S/2-8,(nx+S/2+8)-(cx-S/2-8),S+16);
+    else if(sim.contact&&k!=='dry'&&k!=='lift')g.fillRect(cx-S*0.5,cy-S*0.3,S*0.42,S*0.42);
+    else if(k==='dry'){const w=(S+10)*(1-extra);if(w>1)g.fillRect(cx-w/2,cy-w/2,w,w)}
+    else if(!(k==='place'&&extra<0.3))g.fillRect(cx-S/2-5,cy-S/2-5,S+10,S+10);
+  }
+  for(const x of[cx,nx]){g.setLineDash([7,5]);g.strokeStyle=css('--mute');g.lineWidth=1.5;g.strokeRect(x-S/2,cy-S/2,S,S);g.setLineDash([])}
+  const X=cx+ps.p[1]*pxu,Y=cy-ps.p[2]*pxu-ps.lift*S*0.3,th=ps.p[3]*25;
+  const fail=st&&((k==='judge'&&st.res!=='ok')||k==='ai');
+  g.save();g.translate(X,Y);g.rotate(-th);g.fillStyle=css('--si');g.fillRect(-S/2,-S/2,S,S);
+  g.strokeStyle=fail?css('--red'):css('--navy');g.lineWidth=2.5;g.strokeRect(-S/2,-S/2,S,S);
+  g.strokeStyle=css('--navy');g.lineWidth=2;g.beginPath();g.moveTo(-9,0);g.lineTo(9,0);g.moveTo(0,-9);g.lineTo(0,9);g.stroke();g.restore();
+  if(k==='ai'){g.strokeStyle=css('--red');g.lineWidth=3;g.strokeRect(cx-S*0.62,cy-S*0.62,S*1.24,S*1.24)}
+}
+function drawPlot(sim,ms){
+  const[g,W,H]=fit($('pl'));g.clearRect(0,0,W,H);
+  const l=34,r=8,tp=8,b=22,pw=W-l-r,ph=H-tp-b,c=cond(),lim=Math.max(12,Math.abs(c.x0),Math.abs(c.y0))*1.15;
+  const X=t=>l+pw*t/50,Y=v=>tp+ph/2-ph/2*v/lim;
+  g.fillStyle=css('--panel');g.fillRect(l,Y(TOL)-1,pw,Y(-TOL)-Y(TOL)+2);
+  g.strokeStyle=css('--line');g.lineWidth=1;g.beginPath();g.moveTo(l,Y(0));g.lineTo(W-r,Y(0));g.moveTo(l,tp);g.lineTo(l,H-b);g.stroke();
+  g.fillStyle=css('--mute');g.font='12px "IBM Plex Mono",monospace';g.textAlign='right';g.fillText(Math.round(lim)+'',l-4,tp+10);g.fillText('-'+Math.round(lim),l-4,H-b);
+  g.textAlign='center';for(const t of[0,10,20,30,40,50])g.fillText(t+'',X(t),H-6);
+  if(!sim)return;
+  for(const[j,col]of[[1,'--navy'],[2,'--teal']]){g.strokeStyle=css(col);g.lineWidth=2;g.beginPath();
+    for(const p of sim.pts){if(p[0]>ms)break;const x=X(p[0]),y=Y(Math.max(-lim,Math.min(lim,p[j])));p[0]===0?g.moveTo(x,y):g.lineTo(x,y)}g.stroke()}
+  if(sim.contact){g.strokeStyle=css('--red');g.setLineDash([4,4]);g.beginPath();g.moveTo(X(0.15),tp);g.lineTo(X(0.15),H-b);g.stroke();g.setLineDash([])}
+}
+function states(i,bad){[...$('states').children].forEach((e,j)=>{e.className=j<i?'done':j===i?(bad?'bad':'on'):'';e.textContent=bad&&j===i?'알람':['토출·배치','자가정렬','판정','건조','완료'][j]})}
+function log(key,t,msg,cls){if(logged.has(key))return;logged.add(key);const e=$('log').querySelector('.empty');if(e)e.remove();
+  const li=document.createElement('li');if(cls)li.className=cls;li.innerHTML='<span class="t mono"></span><span></span>';li.children[0].textContent=t;li.children[1].textContent=msg;$('log').prepend(li)}
+function readout(sim,h,ms,p){
+  const c=cond();$('err').textContent=p?err(p).toFixed(2)+' µm':'—';$('rt').textContent=(ms||0).toFixed(1)+' ms';
+  const V=c.L*c.L*h;$('rv').textContent=V>=1000?(V/1000).toFixed(2)+' µL':V.toFixed(0)+' nL';
+  const s=sim||simulate(h,c.L,c.t,c.x0,c.y0,0);
+  $('rk').textContent=s.k.toFixed(0)+' N/m';$('rz').textContent=s.contact?'— (접촉)':s.z.toFixed(2);$('rs').textContent=s.ts.toFixed(1)+' ms';
+}
+function verdict(txt,cls){const v=$('verdict');v.textContent=txt;v.className='verdict '+(cls||'')}
+function draw(st,ms,extra){drawSide(st,ms,extra);drawTop(st,ms,extra)}
+
+// ---------- playback ----------
+function frame(now){
+  const el=now-t0;let st=steps[steps.length-1],i=steps.length-1;
+  for(let j=0;j<steps.length;j++){if(el<steps[j].t+steps[j].dur){st=steps[j];i=j;break}}
+  const f=Math.min(1,(el-st.t)/st.dur),last=steps[steps.length-1],total=last.t+last.dur,H=st.h.toFixed(1),tag=st.tries?`재시도 ${st.tries} · `:'';
+  if(st.k==='place'){states(0);draw(st,0,f);drawPlot(null,0);readout(st.sim,st.h,0,st.sim.pts[0]);verdict('');
+    log('p'+i,'0.0 ms',`${tag}토출 h = ${H} µm (V = ${(cond().L**2*st.h/1000).toFixed(2)} µL), 거친 배치`)}
+  else if(st.k==='align'){const ms=f*st.ms;states(1);draw(st,ms);drawPlot(st.sim,ms);readout(st.sim,st.h,ms,at(st.sim,ms));
+    if(st.sim.contact&&ms>0.15)log('c'+i,'0.15 ms','물막이 얇아 칩이 닿음 → 멈춤','bad');
+    if(!st.sim.contact&&st.sim.settle!==null&&ms>=st.sim.settle)log('s'+i,st.sim.settle.toFixed(1)+' ms','±0.1 µm 이내로 정착')}
+  else if(st.k==='ai'){states(2,true);draw(st,20);drawPlot(st.sim,20);readout(st.sim,st.h,20,at(st.sim,20));
+    verdict(`AI 판정: ${st.why} (오차 ${st.r.toFixed(1)} µm)`,'bad');log('a'+i,'20.0 ms',`AI: ${st.why} 판정 → 젖은 상태에서 들어 올림`,'bad')}
+  else if(st.k==='lift'){states(0);draw(st,20,f);log('l'+i,'—','h = 10 µm로 재토출 · 재배치 (AI 토출량 예측)')}
+  else if(st.k==='judge'){const ok=st.res==='ok';states(2,!ok);draw(st,50);drawPlot(st.sim,50);readout(st.sim,st.h,50,at(st.sim,50));
+    const m={ok:`성공 · 오차 ${st.r.toFixed(2)} µm`,bridge:`알람: 브리징 · 오차 ${st.r.toFixed(1)} µm · 사이트 격리`,stuck:`불량: ${st.r.toFixed(1)} µm 어긋난 채 조기 접합`,miss:`정렬 미달 · 오차 ${st.r.toFixed(2)} µm`}[st.res];
+    verdict(m,ok?'ok':'bad');log('j'+i,'50.0 ms','판정: '+m,ok?'ok':'bad')}
+  else if(st.k==='dry'){states(f<1?3:4);draw(st,50,f);const q=st.sim.pts[st.sim.pts.length-1];readout(st.sim,Math.max(st.h*(1-f),0.01),50,[0,q[1]*(1-0.7*f),q[2]*(1-0.7*f)]);
+    if(f>=1)log('d'+i,'약 10 분','건조 완료 → 일괄 어닐로 이동 (건조 시간은 가정)','ok')}
+  if(el<total)raf=requestAnimationFrame(frame);else{running=false;$('go').textContent='다시 실행'}
+}
+function start(){cancelAnimationFrame(raf);logged=new Set();$('log').innerHTML='';plan(cond());t0=performance.now();running=true;$('go').textContent='실행 중';raf=requestAnimationFrame(frame)}
+function idle(){cancelAnimationFrame(raf);running=false;$('go').textContent='실행';states(-1);verdict('');const c=cond();
+  draw(null,0);drawPlot(null,0);readout(null,c.h,0,[0,c.x0,c.y0]);drawMap()}
+function labels(){const c=cond();$('oh').textContent=c.h.toFixed(1)+' µm';$('oL').textContent=c.L.toFixed(1)+' mm';$('ot').textContent=c.t+' µm';$('ox').textContent=`${c.x0} / ${c.y0} µm`}
+
+// ---------- process window map ----------
+function drawMap(){
+  const[g,W,H]=fit($('mp'));const l=58,r=14,tp=14,b=42,pw=W-l-r,ph=H-tp-b;
+  const X=L=>l+pw*(L-1)/11,lv1=Math.log10(2e4),Y=V=>tp+ph*(1-Math.log10(V)/lv1);
+  g.clearRect(0,0,W,H);g.fillStyle=css('--glass2');g.fillRect(l,tp,pw,ph);
+  const dark=getComputedStyle(probe).colorScheme==='dark'||(document.documentElement.dataset.theme!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);
+  g.fillStyle=document.documentElement.dataset.theme==='dark'||dark&&document.documentElement.dataset.theme!=='light'?'#1D4547':'#CFE8E8';
+  g.beginPath();for(let L=1;L<=12.001;L+=0.1)g.lineTo(X(L),Y(Math.min(2e4,L*L*40)));for(let L=12;L>=0.999;L-=0.1)g.lineTo(X(L),Y(Math.max(1,L*L*HC)));g.closePath();g.fill();
+  for(const[h,dash]of[[HC,[]],[10,[6,4]],[40,[]],[HB,[2,4]]]){g.strokeStyle=css('--mute');g.lineWidth=1.2;g.setLineDash(dash);g.beginPath();for(let L=1;L<=12;L+=0.1){const v=L*L*h;if(v<=2e4)g.lineTo(X(L),Y(v))}g.stroke()}
+  g.setLineDash([]);g.fillStyle=css('--mute');g.font='12px "IBM Plex Mono",monospace';
+  for(const[h,txt,Lx]of[[HC,'h = 2 µm',11.9],[10,'10 µm',11.9],[40,'40 µm',11.9],[HB,'50 µm 브리징',6.5]])g.fillText(txt,X(Lx)-g.measureText(txt).width,Y(Math.min(1.8e4,Lx*Lx*h))-5);
+  g.textAlign='center';for(const L of[2,4,6,8,10,12])g.fillText(L+'',X(L),H-b+16);
+  g.textAlign='right';for(const v of[1,10,100,1000,10000])g.fillText(v>=1000?v/1000+'k':v+'',l-6,Y(v)+4);
+  g.font='13px "Noto Sans KR",sans-serif';g.textAlign='center';g.fillText('다이 한 변 L (mm)',l+pw/2,H-6);
+  g.save();g.translate(15,tp+ph/2);g.rotate(-Math.PI/2);g.fillText('물방울 부피 V (nL)',0,0);g.restore();
+  const c=cond(),V=Math.min(2e4,Math.max(1,c.L*c.L*c.h));g.fillStyle=css('--navy');g.fillRect(X(c.L)-7,Y(V)-7,14,14);
+  $('mp').dataset.geo=JSON.stringify({l,pw,tp,ph,lv1});
+}
+$('mp').addEventListener('click',e=>{const q=JSON.parse($('mp').dataset.geo||'{}'),r=e.currentTarget.getBoundingClientRect();
+  const L=Math.min(12,Math.max(2,1+11*(e.clientX-r.left-q.l)/q.pw)),V=10**(q.lv1*(1-(e.clientY-r.top-q.tp)/q.ph));
+  $('L').value=L.toFixed(1);$('h').value=Math.min(80,Math.max(0.5,Math.round(V/(L*L)*2)/2));setPreset(null);labels();idle();
+  $('sim').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})});
+
+function setPreset(k){[...$('presets').children].forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.p===k)));
+  if(!k)return;const p=P[k];$('h').value=p.h;$('x0').value=p.x0;$('y0').value=p.y0;$('L').value=10;$('t').value=50;$('ai').checked=p.ai}
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;setPreset(b.dataset.p);labels();start()});
+for(const id of inp)$(id).addEventListener('input',()=>{setPreset(null);labels();if(!running)idle()});
+$('ai').addEventListener('change',()=>{setPreset(null);if(!running)idle()});
+$('go').addEventListener('click',start);$('reset').addEventListener('click',()=>{setPreset('ok');labels();$('log').innerHTML='<li class="empty"><span></span><span>실행하면 장비 이벤트가 여기에 기록됩니다.</span></li>';idle()});
+const ro=new ResizeObserver(()=>{if(!running)idle()});ro.observe($('cv'));ro.observe($('mp'));
+labels();idle();
+}
+</script>
+</body>
+</html>
